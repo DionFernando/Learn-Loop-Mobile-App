@@ -2,9 +2,6 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// One photographed page of notes inside a topic.
-/// Stored at users/{uid}/topics/{topicId}/pages/{pageId}.
-/// The image itself stays on the phone; only the text goes to Firestore.
 class NotePage {
   const NotePage({
     required this.id,
@@ -21,8 +18,6 @@ class NotePage {
   final DateTime createdAt;
   final String? localImagePath;
 
-  /// How the text was produced: 'ocr' (ML Kit), 'edited' (corrected by the
-  /// student) or 'ai' (read by the multimodal model, Step 4).
   final String source;
 
   int get wordCount {
@@ -30,7 +25,6 @@ class NotePage {
     return t.isEmpty ? 0 : t.split(RegExp(r'\s+')).length;
   }
 
-  /// Very little text usually means handwriting or a blurry photo.
   bool get looksLow => wordCount < 15;
 
   bool get hasImage => localImagePath != null && File(localImagePath!).existsSync();

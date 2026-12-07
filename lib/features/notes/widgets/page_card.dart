@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../models/note_page.dart';
 
-/// A page in the topic's page list: thumbnail, word count and preview.
 class PageCard extends StatelessWidget {
   const PageCard({
     super.key,
@@ -60,6 +59,10 @@ class PageCard extends StatelessWidget {
                         if (page.source == 'edited') ...[
                           const SizedBox(width: 6),
                           Icon(Icons.edit_note, size: 16, color: Colors.grey.shade600),
+                        ],
+                        if (page.source == 'ai') ...[
+                          const SizedBox(width: 6),
+                          Icon(Icons.auto_awesome, size: 15, color: Colors.grey.shade600),
                         ],
                       ],
                     ),

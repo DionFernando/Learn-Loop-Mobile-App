@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../models/note_page.dart';
+import '../../../services/ai_service.dart';
 import '../../../services/data_service.dart';
 
-/// Shows a page's photo and lets the student correct the extracted text.
 class PageEditScreen extends StatefulWidget {
   const PageEditScreen({
     super.key,
@@ -27,7 +27,11 @@ class PageEditScreen extends StatefulWidget {
 
 class _PageEditScreenState extends State<PageEditScreen> {
   late final TextEditingController _controller = TextEditingController(text: widget.page.text);
+  final _ai = AiService();
   bool _saving = false;
+  bool _reading = false;
+
+  String? _aiText;
 
   bool get _dirty => _controller.text != widget.page.text;
 
@@ -46,12 +50,29 @@ class _PageEditScreenState extends State<PageEditScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await widget.data.updatePageText(widget.topicId, widget.page.id, _controller.text.trim());
+      final text = _controller.text.trim();
+      final source = (_aiText != null && text == _aiText!.trim()) ? 'ai' : 'edited';
+      await widget.data.updatePageText(widget.topicId, widget.page.id, text, source: source);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) showSnack(context, 'Could not save: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _readWithAi() async {
+    setState(() => _reading = true);
+    try {
+      final text = await _ai.readPageImage(widget.page.localImagePath!);
+      if (!mounted) return;
+      _aiText = text;
+      _controller.text = text;
+      showSnack(context, 'AI reading done. Check the text, then tap Save changes.');
+    } on AiFailure catch (e) {
+      if (mounted) await showErrorDialog(context, e.message);
+    } finally {
+      if (mounted) setState(() => _reading = false);
     }
   }
 
@@ -99,7 +120,7 @@ class _PageEditScreenState extends State<PageEditScreen> {
           confirmText: 'Discard',
         );
         if (discard && context.mounted) {
-          _controller.text = widget.page.text; // makes canPop true
+          _controller.text = widget.page.text;
           Navigator.of(context).pop();
         }
       },
@@ -110,7 +131,7 @@ class _PageEditScreenState extends State<PageEditScreen> {
             IconButton(
               tooltip: 'Delete page',
               icon: const Icon(Icons.delete_outline),
-              onPressed: _saving ? null : _delete,
+              onPressed: (_saving || _reading) ? null : _delete,
             ),
           ],
         ),
@@ -152,10 +173,14 @@ class _PageEditScreenState extends State<PageEditScreen> {
                   children: [
                     const Text('Extracted text', style: TextStyle(fontWeight: FontWeight.w700)),
                     const Spacer(),
-                    Text(
-                      'Check and correct any mistakes',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                    ),
+                    if (widget.page.hasImage)
+                      TextButton.icon(
+                        onPressed: (_reading || _saving) ? null : _readWithAi,
+                        icon: _reading
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.auto_awesome, size: 18),
+                        label: Text(_reading ? 'Reading…' : 'Read with AI'),
+                      ),
                   ],
                 ),
               ),
@@ -177,7 +202,7 @@ class _PageEditScreenState extends State<PageEditScreen> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: FilledButton(
-                  onPressed: (_dirty && !_saving) ? _save : null,
+                  onPressed: (_dirty && !_saving && !_reading) ? _save : null,
                   child: _saving
                       ? const SizedBox(
                           height: 22,

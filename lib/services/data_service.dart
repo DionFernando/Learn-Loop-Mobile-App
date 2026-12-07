@@ -1,12 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/note_page.dart';
+import '../models/quiz_question.dart';
+import '../models/study_pack.dart';
 import '../models/subject.dart';
 import '../models/topic.dart';
 import 'local_image_store.dart';
 
-/// All Firestore reads and writes for one signed-in user.
-/// Everything lives under users/{uid}, which the security rules protect.
 class DataService {
   DataService({required this.uid, FirebaseFirestore? db})
       : _db = db ?? FirebaseFirestore.instance;
@@ -19,8 +19,8 @@ class DataService {
   CollectionReference<Map<String, dynamic>> get _topics => _userDoc.collection('topics');
   CollectionReference<Map<String, dynamic>> _pages(String topicId) =>
       _topics.doc(topicId).collection('pages');
-
-  // ---------- Subjects ----------
+  CollectionReference<Map<String, dynamic>> _questions(String topicId) =>
+      _topics.doc(topicId).collection('questions');
 
   Stream<List<Subject>> watchSubjects() {
     return _subjects
@@ -41,7 +41,6 @@ class DataService {
     return _subjects.doc(subjectId).update({'name': name.trim()});
   }
 
-  /// Deletes the subject, all of its topics and their pages.
   Future<void> deleteSubject(String subjectId) async {
     final topics = await _topics.where('subjectId', isEqualTo: subjectId).get();
     for (final doc in topics.docs) {
@@ -50,16 +49,10 @@ class DataService {
     await _subjects.doc(subjectId).delete();
   }
 
-  // ---------- Topics ----------
-
-  /// Every topic the user has, across all subjects (used for counts,
-  /// the review schedule and the dashboard).
   Stream<List<Topic>> watchAllTopics() {
     return _topics.snapshots().map((snap) => snap.docs.map(Topic.fromDoc).toList());
   }
 
-  /// Topics of one subject, oldest first. Sorted on the device so that no
-  /// composite Firestore index is needed.
   Stream<List<Topic>> watchTopics(String subjectId) {
     return _topics.where('subjectId', isEqualTo: subjectId).snapshots().map((snap) {
       final topics = snap.docs.map(Topic.fromDoc).toList();
@@ -88,25 +81,24 @@ class DataService {
     return _topics.doc(topicId).update({'name': name.trim()});
   }
 
-  /// Deletes a topic, its pages and their images on the phone.
-  /// Firestore does not delete subcollections automatically.
   Future<void> deleteTopic(String topicId) async {
     final pages = await _pages(topicId).get();
+    final questions = await _questions(topicId).get();
     final batch = _db.batch();
     for (final doc in pages.docs) {
       await LocalImageStore.deleteQuietly(doc.data()['localImagePath'] as String?);
+      batch.delete(doc.reference);
+    }
+    for (final doc in questions.docs) {
       batch.delete(doc.reference);
     }
     batch.delete(_topics.doc(topicId));
     await batch.commit();
   }
 
-  /// Generic partial update, used by later steps (notes, SM-2).
   Future<void> updateTopic(String topicId, Map<String, dynamic> fields) {
     return _topics.doc(topicId).update(fields);
   }
-
-  // ---------- Pages ----------
 
   Stream<List<NotePage>> watchPages(String topicId) {
     return _pages(topicId)
@@ -115,8 +107,6 @@ class DataService {
         .map((snap) => snap.docs.map(NotePage.fromDoc).toList());
   }
 
-  /// Adds a page at the end of the topic. Set [sync] to false when adding
-  /// several pages, then call [syncTopicText] once at the end.
   Future<void> addPage(
     String topicId, {
     required String text,
@@ -149,8 +139,6 @@ class DataService {
     await syncTopicText(topicId);
   }
 
-  /// Joins all page texts into the topic's extractedText field, which the AI
-  /// uses in Step 4, and updates the page count.
   Future<void> syncTopicText(String topicId) async {
     final snap = await _pages(topicId).orderBy('index').get();
     final pages = snap.docs.map(NotePage.fromDoc).toList();
@@ -171,5 +159,29 @@ class DataService {
       'pageCount': pages.length,
       'textUpdatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> saveStudyPack(String topicId, StudyPack pack) async {
+    final old = await _questions(topicId).get();
+    final batch = _db.batch();
+    for (final doc in old.docs) {
+      batch.delete(doc.reference);
+    }
+    for (final q in pack.questions) {
+      batch.set(_questions(topicId).doc(), q.toMap());
+    }
+    batch.update(_topics.doc(topicId), {
+      'summary': pack.summary,
+      'shortNotes': pack.notesMarkdown,
+      'questionCount': pack.questions.length,
+      'groundedCount': pack.groundedCount,
+      'notesGeneratedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
+  Future<List<QuizQuestion>> getQuestions(String topicId) async {
+    final snap = await _questions(topicId).orderBy('order').get();
+    return snap.docs.map(QuizQuestion.fromDoc).toList();
   }
 }

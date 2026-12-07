@@ -15,6 +15,9 @@ class Topic {
     this.intervalDays = 0,
     this.nextReview,
     this.lastScore,
+    this.questionCount = 0,
+    this.textUpdatedAt,
+    this.notesGeneratedAt,
   });
 
   final String id;
@@ -32,6 +35,16 @@ class Topic {
   final int intervalDays;
   final DateTime? nextReview;
   final double? lastScore; 
+
+  final int questionCount;
+  final DateTime? textUpdatedAt;
+  final DateTime? notesGeneratedAt;
+
+  bool get notesOutdated =>
+      hasNotes &&
+      textUpdatedAt != null &&
+      notesGeneratedAt != null &&
+      textUpdatedAt!.isAfter(notesGeneratedAt!);
 
   bool get hasText => extractedText != null && extractedText!.trim().isNotEmpty;
   bool get hasNotes => shortNotes != null && shortNotes!.trim().isNotEmpty;
@@ -60,6 +73,9 @@ class Topic {
       intervalDays: (data['intervalDays'] as num?)?.toInt() ?? 0,
       nextReview: (data['nextReview'] as Timestamp?)?.toDate(),
       lastScore: (data['lastScore'] as num?)?.toDouble(),
+      questionCount: (data['questionCount'] as num?)?.toInt() ?? 0,
+      textUpdatedAt: (data['textUpdatedAt'] as Timestamp?)?.toDate(),
+      notesGeneratedAt: (data['notesGeneratedAt'] as Timestamp?)?.toDate(),
     );
   }
 }
