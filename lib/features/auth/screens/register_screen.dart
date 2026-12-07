@@ -38,15 +38,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             email: _emailController.text,
             password: _passwordController.text,
           );
-      // Go back to the root; AuthGate now shows the home screen.
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on AuthFailure catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      _showError(e.message);
+    } catch (e) {
+      _showError('Something went wrong: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 6)));
   }
 
   @override

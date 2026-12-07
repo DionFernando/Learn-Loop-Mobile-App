@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Thrown with a message that is safe to show to the user.
 class AuthFailure implements Exception {
   AuthFailure(this.message);
   final String message;
@@ -18,7 +17,6 @@ class AuthService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
 
-  /// Emits on sign-in, sign-out and profile changes (e.g. display name).
   Stream<User?> get userChanges => _auth.userChanges();
 
   User? get currentUser => _auth.currentUser;
@@ -47,7 +45,6 @@ class AuthService {
       final user = credential.user!;
       await user.updateDisplayName(name.trim());
 
-      // Profile document. All of a user's data will live under users/{uid}.
       await _db.collection('users').doc(user.uid).set({
         'name': name.trim(),
         'email': email.trim(),
@@ -55,6 +52,14 @@ class AuthService {
       });
     } on FirebaseAuthException catch (e) {
       throw AuthFailure(_messageFor(e));
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw AuthFailure(
+          'Account created, but your profile could not be saved (permission denied). '
+          'Check the Firestore security rules.',
+        );
+      }
+      throw AuthFailure(e.message ?? 'Could not save your profile. Please try again.');
     }
   }
 

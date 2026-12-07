@@ -6,7 +6,6 @@ import '../../../services/auth_service.dart';
 import '../../home/screens/home_screen.dart';
 import 'login_screen.dart';
 
-/// Shows the home screen when signed in, otherwise the login screen.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -23,7 +22,7 @@ class AuthGate extends StatelessWidget {
           );
         }
         if (snapshot.hasData) {
-          return const HomeScreen();
+          return HomeScreen(user: snapshot.data!);
         }
         return const LoginScreen();
       },

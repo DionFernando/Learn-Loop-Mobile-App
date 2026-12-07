@@ -34,7 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
             email: _emailController.text,
             password: _passwordController.text,
           );
-      // AuthGate switches to the home screen automatically.
     } on AuthFailure catch (e) {
       _showMessage(e.message);
     } finally {

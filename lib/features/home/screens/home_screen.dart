@@ -1,16 +1,19 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../services/auth_service.dart';
 
-/// Temporary home screen. Step 2 replaces the body with the subjects list.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.user});
+
+  final User user;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.read<AuthService>();
-    final name = auth.currentUser?.displayName ?? 'there';
+    final displayName = user.displayName;
+    final name = (displayName == null || displayName.isEmpty) ? 'there' : displayName.split(' ').first;
 
     return Scaffold(
       appBar: AppBar(
