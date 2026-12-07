@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// A subject the student studies, e.g. "Software Engineering".
-/// Stored at users/{uid}/subjects/{subjectId}.
 class Subject {
   const Subject({
     required this.id,

@@ -7,7 +7,6 @@ import '../../../models/topic.dart';
 import '../../../services/data_service.dart';
 import '../../notes/screens/topic_screen.dart';
 
-/// Lists the topics of one subject.
 class SubjectScreen extends StatefulWidget {
   const SubjectScreen({super.key, required this.subject, required this.data});
 

@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Result of [showNameInputDialog].
 class NameInputResult {
   const NameInputResult(this.name, this.colorValue);
   final String name;
   final int? colorValue;
 }
 
-/// Asks for a name, and optionally a colour from [colors].
-/// Returns null if the user cancels.
 Future<NameInputResult?> showNameInputDialog(
   BuildContext context, {
   required String title,

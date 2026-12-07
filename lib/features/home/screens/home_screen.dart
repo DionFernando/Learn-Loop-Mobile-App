@@ -12,7 +12,6 @@ import '../../../services/data_service.dart';
 import '../../subjects/screens/subject_screen.dart';
 import '../widgets/subject_card.dart';
 
-/// Lists the user's subjects. Tapping one opens its topics.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.user, required this.data});
 

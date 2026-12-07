@@ -1,9 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// A topic inside a subject, e.g. "Agile Methods".
-/// Stored at users/{uid}/topics/{topicId}, with a subjectId field.
-/// Topics are kept in one flat collection so the review schedule and the
-/// dashboard can read every topic in a single query.
 class Topic {
   const Topic({
     required this.id,
@@ -26,24 +22,21 @@ class Topic {
   final String name;
   final DateTime createdAt;
 
-  // Filled in by Steps 3 and 4 (upload, OCR and AI generation).
   final String? extractedText;
   final String? shortNotes;
   final String? summary;
   final int pageCount;
 
-  // SM-2 spaced-repetition fields, used in Step 6.
   final double easiness;
   final int repetitions;
   final int intervalDays;
   final DateTime? nextReview;
-  final double? lastScore; // 0.0 to 1.0, the last quiz result
+  final double? lastScore; 
 
   bool get hasText => extractedText != null && extractedText!.trim().isNotEmpty;
   bool get hasNotes => shortNotes != null && shortNotes!.trim().isNotEmpty;
   bool get isDueForReview => nextReview != null && !nextReview!.isAfter(DateTime.now());
 
-  /// Short label for lists.
   String get statusLabel {
     if (isDueForReview) return 'Review due';
     if (hasNotes) return 'Notes ready';

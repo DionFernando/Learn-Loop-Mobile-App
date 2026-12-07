@@ -1,4 +1,3 @@
-/// Colours a student can pick for a subject (stored as ARGB ints).
 const List<int> kSubjectColors = [
   0xFF2E75B6, // blue
   0xFFC55A11, // orange

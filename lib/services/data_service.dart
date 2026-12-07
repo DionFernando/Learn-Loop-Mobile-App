@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/note_page.dart';
 import '../models/subject.dart';
 import '../models/topic.dart';
+import 'local_image_store.dart';
 
 /// All Firestore reads and writes for one signed-in user.
 /// Everything lives under users/{uid}, which the security rules protect.
@@ -15,6 +17,8 @@ class DataService {
   DocumentReference<Map<String, dynamic>> get _userDoc => _db.collection('users').doc(uid);
   CollectionReference<Map<String, dynamic>> get _subjects => _userDoc.collection('subjects');
   CollectionReference<Map<String, dynamic>> get _topics => _userDoc.collection('topics');
+  CollectionReference<Map<String, dynamic>> _pages(String topicId) =>
+      _topics.doc(topicId).collection('pages');
 
   // ---------- Subjects ----------
 
@@ -37,15 +41,13 @@ class DataService {
     return _subjects.doc(subjectId).update({'name': name.trim()});
   }
 
-  /// Deletes the subject and all of its topics in one batch.
+  /// Deletes the subject, all of its topics and their pages.
   Future<void> deleteSubject(String subjectId) async {
     final topics = await _topics.where('subjectId', isEqualTo: subjectId).get();
-    final batch = _db.batch();
     for (final doc in topics.docs) {
-      batch.delete(doc.reference);
+      await deleteTopic(doc.id);
     }
-    batch.delete(_subjects.doc(subjectId));
-    await batch.commit();
+    await _subjects.doc(subjectId).delete();
   }
 
   // ---------- Topics ----------
@@ -86,12 +88,88 @@ class DataService {
     return _topics.doc(topicId).update({'name': name.trim()});
   }
 
-  Future<void> deleteTopic(String topicId) {
-    return _topics.doc(topicId).delete();
+  /// Deletes a topic, its pages and their images on the phone.
+  /// Firestore does not delete subcollections automatically.
+  Future<void> deleteTopic(String topicId) async {
+    final pages = await _pages(topicId).get();
+    final batch = _db.batch();
+    for (final doc in pages.docs) {
+      await LocalImageStore.deleteQuietly(doc.data()['localImagePath'] as String?);
+      batch.delete(doc.reference);
+    }
+    batch.delete(_topics.doc(topicId));
+    await batch.commit();
   }
 
-  /// Generic partial update, used by later steps (extracted text, notes, SM-2).
+  /// Generic partial update, used by later steps (notes, SM-2).
   Future<void> updateTopic(String topicId, Map<String, dynamic> fields) {
     return _topics.doc(topicId).update(fields);
+  }
+
+  // ---------- Pages ----------
+
+  Stream<List<NotePage>> watchPages(String topicId) {
+    return _pages(topicId)
+        .orderBy('index')
+        .snapshots()
+        .map((snap) => snap.docs.map(NotePage.fromDoc).toList());
+  }
+
+  /// Adds a page at the end of the topic. Set [sync] to false when adding
+  /// several pages, then call [syncTopicText] once at the end.
+  Future<void> addPage(
+    String topicId, {
+    required String text,
+    String? localImagePath,
+    String source = 'ocr',
+    bool sync = true,
+  }) async {
+    final last = await _pages(topicId).orderBy('index', descending: true).limit(1).get();
+    final nextIndex =
+        last.docs.isEmpty ? 0 : ((last.docs.first.data()['index'] as num?)?.toInt() ?? 0) + 1;
+
+    await _pages(topicId).add({
+      'index': nextIndex,
+      'text': text,
+      'localImagePath': localImagePath,
+      'source': source,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    if (sync) await syncTopicText(topicId);
+  }
+
+  Future<void> updatePageText(String topicId, String pageId, String text, {String source = 'edited'}) async {
+    await _pages(topicId).doc(pageId).update({'text': text, 'source': source});
+    await syncTopicText(topicId);
+  }
+
+  Future<void> deletePage(String topicId, NotePage page) async {
+    await _pages(topicId).doc(page.id).delete();
+    await LocalImageStore.deleteQuietly(page.localImagePath);
+    await syncTopicText(topicId);
+  }
+
+  /// Joins all page texts into the topic's extractedText field, which the AI
+  /// uses in Step 4, and updates the page count.
+  Future<void> syncTopicText(String topicId) async {
+    final snap = await _pages(topicId).orderBy('index').get();
+    final pages = snap.docs.map(NotePage.fromDoc).toList();
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < pages.length; i++) {
+      final text = pages[i].text.trim();
+      if (text.isEmpty) continue;
+      buffer
+        ..writeln('[Page ${i + 1}]')
+        ..writeln(text)
+        ..writeln();
+    }
+    final combined = buffer.toString().trim();
+
+    await _topics.doc(topicId).update({
+      'extractedText': combined.isEmpty ? null : combined,
+      'pageCount': pages.length,
+      'textUpdatedAt': FieldValue.serverTimestamp(),
+    });
   }
 }

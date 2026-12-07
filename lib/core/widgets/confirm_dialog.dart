@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Shows a yes/no dialog. Returns true only if the user confirms.
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
@@ -29,7 +28,6 @@ Future<bool> showConfirmDialog(
   return result ?? false;
 }
 
-/// Shows a short message at the bottom of the screen.
 void showSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
