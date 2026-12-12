@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/note_page.dart';
+import '../models/quiz_attempt.dart';
 import '../models/quiz_question.dart';
 import '../models/study_pack.dart';
 import '../models/subject.dart';
@@ -17,6 +18,7 @@ class DataService {
   DocumentReference<Map<String, dynamic>> get _userDoc => _db.collection('users').doc(uid);
   CollectionReference<Map<String, dynamic>> get _subjects => _userDoc.collection('subjects');
   CollectionReference<Map<String, dynamic>> get _topics => _userDoc.collection('topics');
+  CollectionReference<Map<String, dynamic>> get _attempts => _userDoc.collection('attempts');
   CollectionReference<Map<String, dynamic>> _pages(String topicId) =>
       _topics.doc(topicId).collection('pages');
   CollectionReference<Map<String, dynamic>> _questions(String topicId) =>
@@ -183,5 +185,17 @@ class DataService {
   Future<List<QuizQuestion>> getQuestions(String topicId) async {
     final snap = await _questions(topicId).orderBy('order').get();
     return snap.docs.map(QuizQuestion.fromDoc).toList();
+  }
+  Future<void> saveAttempt(QuizAttempt attempt) async {
+    final batch = _db.batch();
+    batch.set(_attempts.doc(), attempt.toMap());
+    if (!attempt.isRetry) {
+      batch.update(_topics.doc(attempt.topicId), {
+        'lastScore': attempt.score,
+        'lastQuizAt': FieldValue.serverTimestamp(),
+        'attemptCount': FieldValue.increment(1),
+      });
+    }
+    await batch.commit();
   }
 }
