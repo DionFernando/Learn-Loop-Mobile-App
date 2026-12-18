@@ -18,6 +18,8 @@ class Topic {
     this.questionCount = 0,
     this.textUpdatedAt,
     this.notesGeneratedAt,
+    this.lastQuizAt,
+    this.attemptCount = 0,
   });
 
   final String id;
@@ -34,11 +36,14 @@ class Topic {
   final int repetitions;
   final int intervalDays;
   final DateTime? nextReview;
-  final double? lastScore; 
+  final double? lastScore;
 
   final int questionCount;
   final DateTime? textUpdatedAt;
   final DateTime? notesGeneratedAt;
+
+  final DateTime? lastQuizAt;
+  final int attemptCount;
 
   bool get notesOutdated =>
       hasNotes &&
@@ -76,6 +81,8 @@ class Topic {
       questionCount: (data['questionCount'] as num?)?.toInt() ?? 0,
       textUpdatedAt: (data['textUpdatedAt'] as Timestamp?)?.toDate(),
       notesGeneratedAt: (data['notesGeneratedAt'] as Timestamp?)?.toDate(),
+      lastQuizAt: (data['lastQuizAt'] as Timestamp?)?.toDate(),
+      attemptCount: (data['attemptCount'] as num?)?.toInt() ?? 0,
     );
   }
 }

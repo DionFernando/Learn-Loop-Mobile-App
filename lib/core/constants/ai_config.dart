@@ -1,7 +1,7 @@
 class AiConfig {
   AiConfig._();
 
-  static const String model = 'gemini-2.5-flash';
+  static const String model = 'gemini-3.5-flash-lite';
 
   static const int maxNotesChars = 60000;
 

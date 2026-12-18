@@ -17,6 +17,12 @@ class AiFailure implements Exception {
   String toString() => message;
 }
 
+class MistakeExplanation {
+  const MistakeExplanation({required this.explanation, required this.tip});
+  final String explanation;
+  final String tip;
+}
+
 class AiService {
   AiService({Random? random}) : _random = random ?? Random();
 
@@ -185,6 +191,64 @@ $trimmedNotes
       throw AiFailure('The AI response was incomplete. Please try again.');
     }
     return StudyPack(summary: summary, sections: sections, questions: questions);
+  }
+
+  Future<MistakeExplanation> explainMistake({
+    required String subjectName,
+    required String topicName,
+    required QuizQuestion question,
+    required int selectedIndex,
+    required List<String> passages,
+  }) async {
+    const letters = ['A', 'B', 'C', 'D'];
+    final options = [
+      for (var i = 0; i < question.options.length; i++) '${letters[i]}. ${question.options[i]}',
+    ].join('\n');
+    final notes = passages.isEmpty
+        ? '(No matching passage was found in the notes.)'
+        : [for (var i = 0; i < passages.length; i++) 'Passage ${i + 1}:\n${passages[i]}'].join('\n\n');
+
+    final schema = Schema.object(properties: {
+      'explanation': Schema.string(
+        description: '2 to 4 short sentences: why the correct answer is right and why the chosen answer is wrong.',
+      ),
+      'tip': Schema.string(description: 'One short sentence to help remember the idea.'),
+    });
+
+    final prompt = """
+A university student answered a revision question incorrectly.
+Subject: $subjectName
+Topic: $topicName
+
+Question: ${question.question}
+Options:
+$options
+
+The student chose: ${letters[selectedIndex]}. ${question.options[selectedIndex]}
+The correct answer is: ${letters[question.correctIndex]}. ${question.correctAnswer}
+
+Explain the mistake using ONLY the passages from the student's own notes below.
+Use simple, friendly language and speak to the student as "you".
+If the passages do not contain enough information, say so honestly instead of guessing.
+
+NOTES:
+<<<
+$notes
+>>>""";
+
+    final response = await _guard(() => _model(schema: schema).generateContent([Content.text(prompt)]));
+    final raw = response.text;
+    if (raw == null || raw.trim().isEmpty) {
+      throw AiFailure('The AI returned an empty explanation. Please try again.');
+    }
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final explanation = (json['explanation'] ?? '').toString().trim();
+      if (explanation.isEmpty) throw const FormatException();
+      return MistakeExplanation(explanation: explanation, tip: (json['tip'] ?? '').toString().trim());
+    } catch (_) {
+      throw AiFailure('The explanation could not be read. Please try again.');
+    }
   }
 
   static String _normalise(String s) =>

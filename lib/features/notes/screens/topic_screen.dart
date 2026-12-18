@@ -10,6 +10,7 @@ import '../../../services/ai_service.dart';
 import '../../../services/data_service.dart';
 import '../../../services/local_image_store.dart';
 import '../../../services/ocr_service.dart';
+import '../../quiz/screens/quiz_screen.dart';
 import '../widgets/page_card.dart';
 import 'notes_screen.dart';
 import 'page_edit_screen.dart';
@@ -205,6 +206,14 @@ class _TopicScreenState extends State<TopicScreen> {
     );
   }
 
+  void _startQuiz(Topic topic) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => QuizScreen(topic: topic, subject: widget.subject, data: widget.data),
+      ),
+    );
+  }
+
   void _openPage(NotePage page, int number) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -331,7 +340,13 @@ class _TopicScreenState extends State<TopicScreen> {
                   children: [
                     const Icon(Icons.check_circle, color: Colors.green, size: 18),
                     const SizedBox(width: 6),
-                    Text('Notes ready · ${topic.questionCount} quiz questions'),
+                    Expanded(
+                      child: Text(
+                        topic.lastScore == null
+                            ? 'Notes ready · ${topic.questionCount} quiz questions'
+                            : 'Notes ready · last quiz ${(topic.lastScore! * 100).round()}%',
+                      ),
+                    ),
                   ],
                 ),
                 if (topic.notesOutdated) ...[
@@ -374,6 +389,13 @@ class _TopicScreenState extends State<TopicScreen> {
               if (topic.hasNotes) ...[
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: _color),
+                  onPressed: (_busy || topic.questionCount == 0) ? null : () => _startQuiz(topic),
+                  icon: const Icon(Icons.quiz_outlined),
+                  label: Text('Start quiz (${topic.questionCount})'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: _outlined,
                   onPressed: _busy ? null : _openNotes,
                   icon: const Icon(Icons.notes_rounded),
                   label: const Text('View notes'),

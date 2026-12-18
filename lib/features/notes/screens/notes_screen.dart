@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../models/subject.dart';
 import '../../../models/topic.dart';
 import '../../../services/data_service.dart';
+import '../../quiz/screens/quiz_screen.dart';
 import '../widgets/short_notes_view.dart';
 
 class NotesScreen extends StatefulWidget {
@@ -95,7 +95,13 @@ class _NotesScreenState extends State<NotesScreen> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: color),
-                onPressed: () => showSnack(context, 'The quiz screen is added in Step 5.'),
+                onPressed: topic.questionCount == 0
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => QuizScreen(topic: topic, subject: widget.subject, data: widget.data),
+                          ),
+                        ),
                 icon: const Icon(Icons.quiz_outlined),
                 label: Text('Start quiz (${topic.questionCount} questions)'),
               ),
